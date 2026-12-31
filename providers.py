@@ -95,7 +95,9 @@ def available() -> str:
         return "gemini"
     if os.environ.get("LLM_BASE_URL") and os.environ.get("LLM_API_KEY"):
         return "openai"
-    return "pollinations"
+    if os.environ.get("POLLINATIONS_ENABLE") == "1":
+        return "pollinations"      # key-less demo endpoint, opt-in only (rate limited)
+    return "none"
 
 
 def ask(system: str, user: str) -> dict:
