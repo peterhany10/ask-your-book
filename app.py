@@ -39,11 +39,12 @@ SYSTEM_PROMPT = """انت مساعد مصري بيساعد طالب يذاكر �
 4) اتكلم عربي مصري بسيط. خليك مختصر: من جملتين لأربع جمل.
 5) متقولش "حسب المقاطع" ولا تشرح خطواتك. ادخل في الجواب على طول."""
 
-st.title("📖 اسأل كتابك")
+st.title("اسأل كتابك")
 st.caption("ارفع كتابك، اسأل بالعربي — والجواب من جوه الكتاب، وبصفحته.")
 
 provider = providers.available()
-if provider == "none":
+has_key = bool(os.environ.get("GEMINI_API_KEY") or os.environ.get("LLM_BASE_URL"))
+if provider == "none" or not has_key:
     st.markdown(
         '<div class="banner">وضع «بحث نصي»: مفيش موديل لغوي متظبط دلوقتي، '
         'فالجواب بيجي اقتباس مباشر من الكتاب مع رقم الصفحة.</div>',
@@ -51,6 +52,7 @@ if provider == "none":
     )
 else:
     st.markdown(f'<div class="banner">AI شغال · {provider}</div>', unsafe_allow_html=True)
+# (banner logic v2)
 
 
 # ------------------------------------------------------------------ رفع الكتاب
