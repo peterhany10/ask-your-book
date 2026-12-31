@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>اسأل كتابك — الجواب من الكتاب، وبصفحته</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap top-inner">
+    <div class="brand">
+      <span class="logo"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H19v15H6.5A2.5 2.5 0 0 0 4 20.5z"/><path d="M4 20.5A2.5 2.5 0 0 1 6.5 18H19v3H6.5A2.5 2.5 0 0 1 4 20.5z"/><path d="M9 7.5h6"/></svg></span>
+      <div>
+        <h1>اسأل كتابك</h1>
+        <p class="tag">ارفع كتابك، اسأل براحتك — والجواب من جوه الكتاب، وبصفحته.</p>
+      </div>
+    </div>
+    <div class="badges" id="badges">
+      <span class="badge" id="badge-llm">…</span>
+    </div>
+  </div>
+</header>
+
+<div class="demo-banner hidden" id="demo-banner"></div>
+
+<main class="wrap">
+
+  <!-- 1. رفع الكتاب -->
+  <section class="card" id="upload-card">
+    <div class="drop" id="drop">
+      <input type="file" id="file" accept="application/pdf" hidden>
+      <div class="drop-icon"><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4"/><path d="m6 10 6-6 6 6"/><path d="M4 20h16"/></svg></div>
+      <h2>ارفع كتاب PDF</h2>
+      <p>منهج مدرسي، ملزمة، أو أي كتاب عربي. لو الكتاب صور ممسوحة ضوئيًا، هنقراه بالـOCR.</p>
+      <button class="btn primary" id="pick">اختار ملف</button>
+      <div class="opts">
+        <label>اقرأ
+          <select id="maxpages">
+            <option value="25">أول ٢٥ صفحة (أسرع للتجربة)</option>
+            <option value="60">أول ٦٠ صفحة</option>
+            <option value="0">كل الكتاب (أبطأ)</option>
+          </select>
+        </label>
+        <label class="chk"><input type="checkbox" id="ocr" checked> استخدم OCR للصفحات الممسوحة</label>
+      </div>
+    </div>
+
+    <div class="progress hidden" id="progress">
+      <div class="bar"><i id="bar-fill"></i></div>
+      <p id="progress-text">بجهز الكتاب…</p>
+    </div>
+
+    <div class="book hidden" id="book">
+      <div class="book-main">
+        <span class="book-icon"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H19v15H6.5A2.5 2.5 0 0 0 4 20.5z"/><path d="M4 20.5A2.5 2.5 0 0 1 6.5 18H19v3H6.5A2.5 2.5 0 0 1 4 20.5z"/></svg></span>
+        <div>
+          <strong id="book-name"></strong>
+          <p id="book-meta"></p>
+        </div>
+      </div>
+      <button class="btn ghost" id="reset">كتاب تاني</button>
+    </div>
+  </section>
+
+  <!-- 2. السؤال -->
+  <section class="card ask hidden" id="ask-card">
+    <div class="ask-row">
+      <input id="question" type="text" placeholder="اكتب سؤالك… مثلاً: إيه هو قانون أوم؟" autocomplete="off">
+      <button class="btn primary" id="send">اسأل</button>
+    </div>
+    <div class="chips" id="chips"></div>
+  </section>
+
+  <!-- 3. الجواب -->
+  <section id="answers"></section>
+
+</main>
+
+<footer class="wrap foot">
+  <p>اسأل كتابك · بيشتغل محليًا على جهازك · الجواب دايمًا معاه رقم الصفحة اللي اتاخد منها</p>
+</footer>
+
+<script src="/app.js"></script>
+</body>
+</html>
