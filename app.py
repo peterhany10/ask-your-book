@@ -73,13 +73,10 @@ if submitted and file is not None:
         path = os.path.join(tmp, "book.pdf")
         with open(path, "wb") as f:
             f.write(file.getbuffer())
-        bar = st.progress(0.0, text="بقفل الكتاب…")
-        result = rag.read_pdf(
-            path, max_pages=max_pages, ocr=use_ocr,
-            on_progress=lambda done, total: bar.progress(
-                min(1.0, done / max(1, total)), text=f"بقفل الصفحات الممسوحة… {done} من {total}"),
-        )
-        bar.progress(1.0, text="بجهّز الفهرس…")
+        # OCR runs in worker threads, and Streamlit widgets can only be touched from the
+        # script thread, so we show a spinner instead of a progress callback.
+        with st.spinner("بقرأ الكتاب وأعمل OCR للصفحات الممسوحة… ممكن ياخد دقيقة أو دقيقتين"):
+            result = rag.read_pdf(path, max_pages=max_pages, ocr=use_ocr)
         chunks = rag.chunk_pages(result["pages"])
         if not chunks:
             st.error("مفيش نص اتقرأ من الكتاب ده.")
