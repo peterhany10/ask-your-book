@@ -90,6 +90,17 @@ def ocr_image(png_path: str) -> str:
         return ""
 
 
+_ARABIC_CH = re.compile(r"[\u0621-\u064A]")
+_GLUED_ONE = re.compile(r"(?<=[\u0621-\u064A])[\d\u0660-\u0669](?=[\u0621-\u064A])")
+_GLUED_RUN = re.compile(r"(?<=[\u0621-\u064A])([\d\u0660-\u0669]{2,})(?=[\u0621-\u064A])")
+
+
+def repair_glued_digits(text: str) -> str:
+    """OCR glues digits into Arabic words ("عند ثبوت0ينص"): drop a lone digit, space out a real number."""
+    text = _GLUED_ONE.sub(" ", text)
+    return _GLUED_RUN.sub(r" \1 ", text)
+
+
 def clean_page_text(text: str) -> str:
     """Drop OCR debris (stray symbols, digits-only lines, broken short lines)."""
     keep = []
@@ -104,7 +115,56 @@ def clean_page_text(text: str) -> str:
         if len(s) < 40 and letters / max(1, len(s)) < 0.35:
             continue
         keep.append(s)
-    return "\n".join(keep)
+    return repair_glued_digits("\n".join(keep))
+
+
+_SYMBOLS = re.compile(r"[\[\]{}|<>_\\/=+*©§~`^\"']")
+
+
+def trim_noise_runs(sentence: str) -> str:
+    """Cut runs of three or more words with no Arabic letters: that is OCR formula debris."""
+    out, run = [], []
+    for word in sentence.split():
+        if _ARABIC_CH.search(word):
+            if run:
+                if len(run) < 3:
+                    out.extend(run)
+                run = []
+            out.append(word)
+        else:
+            run.append(word)
+    if run and len(run) < 3:
+        out.extend(run)
+    return " ".join(out)
+
+
+def noise_ratio(sentence: str) -> float:
+    """Share of words that look like OCR debris rather than Arabic prose."""
+    words = sentence.split()
+    if not words:
+        return 1.0
+    bad = 0
+    for word in words:
+        letters = len(_ARABIC_CH.findall(word))
+        if letters == 0:
+            bad += 1
+        elif letters / len(word) < 0.7 or _SYMBOLS.search(word):
+            bad += 1
+    return bad / len(words)
+
+
+def sentence_is_noise(sentence: str) -> bool:
+    """True for formula debris the OCR mangled ("92 1850 - 85 + 70 + 25"), not real prose."""
+    letters = len(_ARABIC_CH.findall(sentence))
+    if letters < 15:
+        return True
+    compact = re.sub(r"\s+", "", sentence)
+    if letters / max(1, len(compact)) < 0.55:
+        return True
+    words = sentence.split()
+    if words and sum(1 for w in words if not _ARABIC_CH.search(w)) / len(words) > 0.34:
+        return True
+    return False
 
 
 def _text_layer_is_broken(text: str) -> bool:
@@ -319,34 +379,45 @@ def citations_from_answer(answer: str) -> list:
 
 
 def extractive_answer(query: str, hits: list) -> dict:
-    """No-LLM fallback: quote the sentences from the book that best match the question."""
+    """No-LLM fallback: quote the sentences from the book that best match the question.
+
+    One sentence per page (so a page cannot repeat itself), noise sentences dropped,
+    near-duplicates removed, and the best match first.
+    """
     q = set(tokens(query))
-    picked, seen = [], set()
-    for rank, (_, ch) in enumerate(hits[:3]):
-        for s in split_sentences(ch["text"]):
-            st = set(tokens(s))
-            if not st or len(s) < 35:
+    picked = []
+    seen = []
+    for rank, (_, ch) in enumerate(hits[:4]):
+        for pos, s in enumerate(split_sentences(ch["text"])):
+            s = trim_noise_runs(repair_glued_digits(s.strip()))
+            if len(s) < 40 or sentence_is_noise(s):
                 continue
-            overlap = len(q & st)
+            noise = noise_ratio(s)
+            if noise > 0.3:
+                continue
+            overlap = len(q & set(tokens(s)))
             if overlap == 0:
                 continue
-            key = normalize(s)[:50]
-            if key in seen:
+            key = normalize(s)[:60]
+            if any(key[:40] == k[:40] for k in seen):
                 continue
-            seen.add(key)
-            # more query terms is better; very long sentences are penalised a little
-            score = overlap * 2 + min(len(s), 220) / 220 - rank * 0.4
-            picked.append((score, s, ch["page"]))
-    picked.sort(key=lambda x: -x[0])
-    chosen = picked[:3]
+            seen.append(key)
+            # relevance first, then a clean sentence over a mangled one
+            score = overlap * 2 + min(len(s), 220) / 220 - rank * 0.4 - noise * 6
+            picked.append((score, ch["page"], pos, s))
+    picked.sort(key=lambda x: (-x[0], x[1], x[2]))
+    chosen, used_pages = [], set()
+    for score, page, pos, s in picked:
+        if page in used_pages:
+            continue
+        used_pages.add(page)
+        chosen.append({"text": s, "page": page})
+        if len(chosen) == 3:
+            break
     if not chosen:
-        return {"answer": "", "pages": []}
-    body = " ".join(f"{s.strip()} [ص {p}]" for _, s, p in chosen)
-    pages = []
-    for _, _, p in chosen:
-        if p not in pages:
-            pages.append(p)
-    return {"answer": body, "pages": pages}
+        return {"answer": "", "pages": [], "sentences": []}
+    body = " ".join(f"{c['text']} [ص {c['page']}]" for c in chosen)
+    return {"answer": body, "pages": [c["page"] for c in chosen], "sentences": chosen}
 
 
 def confidence_label(top_score: float, cov: float) -> str:
