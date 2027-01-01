@@ -1,0 +1,28 @@
+# بيمنع تطبيق Streamlit إنه ينام: Streamlit Community Cloud بينيم أي تطبيق
+# من غير زيارات لمدة ١٢ ساعة، ومفيش إعداد «دايم صاحي» في الخطة المجانية.
+# الـworkflow ده بيفتح التطبيق بمتصفح حقيقي كل ٤ ساعات، ولو لقاه نايم بيصحّيه.
+name: keep-alive
+
+on:
+  schedule:
+    - cron: "23 */4 * * *"     # كل ٤ ساعات (UTC)
+  workflow_dispatch:            # وكمان تشغيل بإيدك من تاب Actions
+
+permissions:
+  contents: read
+
+jobs:
+  wake:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: تثبيت المتصفح
+        run: |
+          python -m pip install --quiet playwright
+          python -m playwright install --with-deps chromium
+      - name: افتح التطبيق وصحّيه لو نايم
+        run: python tools/keepalive.py
