@@ -17,7 +17,8 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-TIMEOUT = int(os.environ.get("LLM_TIMEOUT", "75"))
+TIMEOUT = int(os.environ.get("LLM_TIMEOUT", "90"))
+DISCOVERY_TIMEOUT = 12      # لستة الموديلات؛ لو بطأت بنكمّل باللستة الاحتياطية
 
 # Only used when listing the key's models fails.
 FALLBACK_GEMINI_MODELS = ["gemini-2.5-flash", "gemini-2.0-flash", "gemini-1.5-flash"]
@@ -64,7 +65,7 @@ def gemini_models(key: str) -> list:
         try:
             url = ("https://generativelanguage.googleapis.com/v1beta/models"
                    "?pageSize=100&key=" + urllib.parse.quote(key))
-            with urllib.request.urlopen(url, timeout=min(TIMEOUT, 30)) as r:
+            with urllib.request.urlopen(url, timeout=DISCOVERY_TIMEOUT) as r:
                 data = json.loads(r.read().decode("utf-8"))
             for m in data.get("models", []):
                 if "generateContent" in (m.get("supportedGenerationMethods") or []):
@@ -100,10 +101,17 @@ def _gemini(system: str, user: str) -> dict:
             data = _post(url, payload, {})
         except ProviderError as e:
             last = e
-            message = str(e)
-            if "404" in message or "400" in message or "not found" in message.lower():
+            message = str(e).lower()
+            if "404" in message or "400" in message or "not found" in message:
                 continue          # model retired or not available to this key: try the next one
-            raise
+            if "timed out" in message or "timeout" in message:
+                try:              # شبكة بطيئة: محاولة تانية بنفس الموديل قبل ما نستسلم
+                    data = _post(url, payload, {})
+                except ProviderError as retry_error:
+                    last = retry_error
+                    continue
+            else:
+                raise
         try:
             parts = data["candidates"][0]["content"]["parts"]
             text = "".join(p.get("text", "") for p in parts).strip()
