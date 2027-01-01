@@ -43,8 +43,7 @@ st.title("اسأل كتابك")
 st.caption("ارفع كتابك، اسأل بالعربي — والجواب من جوه الكتاب، وبصفحته.")
 
 provider = providers.available()
-has_key = bool(os.environ.get("GEMINI_API_KEY") or os.environ.get("LLM_BASE_URL"))
-if provider == "none" or not has_key:
+if provider == "none":
     st.markdown(
         '<div class="banner">وضع «بحث نصي»: مفيش موديل لغوي متظبط دلوقتي، '
         'فالجواب بيجي اقتباس مباشر من الكتاب مع رقم الصفحة.</div>',
@@ -92,9 +91,10 @@ if submitted and file is not None:
                     "ocr_pages": len(result["scanned_pages"]),
                 },
             }
-            # نحتفظ بنسخة من الملف بره المجلد المؤقت عشان صور الصفحات
-            keep = os.path.join(tempfile.gettempdir(), "ayb_book.pdf")
-            with open(path, "rb") as src, open(keep, "wb") as dst:
+            # نسخة لكل جلسة بره المجلد المؤقت عشان صور الصفحات — التطبيق عام،
+            # ومفيش ملف مشترك بين مستخدمين
+            fd, keep = tempfile.mkstemp(prefix="ayb_book_", suffix=".pdf")
+            with os.fdopen(fd, "wb") as dst, open(path, "rb") as src:
                 dst.write(src.read())
             st.session_state.doc["pdf"] = keep
             st.success("الكتاب جاهز — اسأل براحتك.")
@@ -116,7 +116,7 @@ if doc:
             st.info("مش لاقي الجواب ده في الكتاب اللي رفعته. جرّب صيغة تانية.")
         else:
             passages = [{"page": ch["page"], "text": ch["text"].strip()} for _, ch in hits[:4]]
-            answer, mode = None, "extractive"
+            answer, mode, sentences = None, "extractive", []
             if provider != "none":
                 with st.spinner("بفكر…"):
                     try:
@@ -131,12 +131,27 @@ if doc:
                         st.warning(f"خدمة الـAI مش متاحة دلوقتي ({str(e)[:120]}). دي أقرب جمل من الكتاب.")
             if not answer:
                 ex = rag.extractive_answer(question, hits)
+                sentences = ex.get("sentences") or []
                 answer = ex["answer"] or "لقيت مقاطع قريبة، بس مفيش جواب مباشر."
+                mode = "extractive"
 
+            import html as _html
             import re
-            html = re.sub(r"\[\s*ص\.?\s*(\d+)\s*\]",
-                          r'<span class="pg">ص \1</span>', answer)
-            st.markdown(f'<div class="answer">{html}</div>', unsafe_allow_html=True)
+
+            def _with_page_chips(text):
+                # نص الكتاب خارجي، فبنهرّبه قبل ما ندخله HTML
+                text = _html.escape(text, quote=False)
+                return re.sub(r"\[\s*ص\.?\s*(\d+)\s*\]",
+                              r'<span class="pg">ص \1</span>', text)
+
+            if mode == "extractive" and sentences:
+                # جملة في كل سطر، ومعاها صفحتها: أسهل في القراءة من كتلة واحدة
+                body = "<br>".join(
+                    _with_page_chips(f"{s['text']} [ص {s['page']}]") for s in sentences
+                )
+            else:
+                body = _with_page_chips(answer)
+            st.markdown(f'<div class="answer">{body}</div>', unsafe_allow_html=True)
             st.markdown(
                 f'<span class="pill">{"AI" if mode == "llm" else "بحث نصي في الكتاب"}</span>',
                 unsafe_allow_html=True,
