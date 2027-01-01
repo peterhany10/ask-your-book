@@ -13,6 +13,17 @@ WAKE_LABELS = ("Yes, get this app back up", "get this app back up")
 AWAKE_MARKERS = ("ارفع كتاب", "اسأل كتابك", "Ask Your Book")
 
 
+def page_text(page) -> str:
+    """Streamlit بيرسم التطبيق جوه iframe، فلازم نقرى نص كل الفريمات مش الصفحة الكبيرة بس."""
+    chunks = []
+    for frame in page.frames:
+        try:
+            chunks.append(frame.inner_text("body"))
+        except Exception:
+            continue
+    return "\n".join(chunks)
+
+
 def main() -> int:
     try:
         from playwright.sync_api import sync_playwright
@@ -31,10 +42,7 @@ def main() -> int:
         # التطبيق النايم بيقعد دقيقة أو أكتر وهو بيصحى، فبنستنى ونحاول كذا مرة
         for attempt in range(20):
             page.wait_for_timeout(6000)
-            try:
-                text = page.inner_text("body")
-            except Exception:
-                continue
+            text = page_text(page)
             if any(marker in text for marker in AWAKE_MARKERS):
                 print(f"التطبيق صاحي (محاولة {attempt + 1})")
                 browser.close()
