@@ -16,6 +16,10 @@ short_description: Arabic PDF Q&A that cites the page it came from
 
 A web app that answers questions from an Arabic PDF book and cites the page it came from. Built for Egyptian students, whose school books are scanned PDFs with no searchable text.
 
+**جرّبه لايف من غير ما تنزّل حاجة:** <https://ask-your-book-rosksutob4hiv73xqqxyev.streamlit.app/>
+
+**Live demo:** <https://ask-your-book-rosksutob4hiv73xqqxyev.streamlit.app/>
+
 ---
 
 ## المشكلة
